@@ -1,6 +1,7 @@
 (() => {
   // emojis Apple fournis par Baptiste (assets/emoji/*.webp)
-  const EMOJIS = ["money-bag", "dollar", "money-wings", "money-mouth", "brain", "chart", "rocket", "gem", "fire", "crown", "trophy", "zap", "mind-blown", "cheers", "robot", "money-bag", "dollar", "chart"];
+  const EMOJIS = ["money-bag", "dollar", "money-wings", "money-mouth", "brain", "chart", "rocket", "gem", "fire", "crown", "trophy", "zap", "mind-blown", "cheers", "robot", "gift", "money-bag", "dollar", "chart"];
+  const src = (n) => `assets/emoji/${n}.${n === "gift" ? "png" : "webp"}`; // le cadeau (Neo Parrainages) est en png
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const small = matchMedia("(max-width: 600px)").matches;
   const finePointer = matchMedia("(hover: hover) and (pointer: fine)").matches;
@@ -26,16 +27,16 @@
   resize(); addEventListener("resize", resize);
 
   const sprites = {};
-  for (const n of new Set(EMOJIS)) { const im = new Image(); im.decoding = "async"; im.src = `assets/emoji/${n}.webp`; sprites[n] = im; }
-  const pick = () => EMOJIS[(Math.random() * EMOJIS.length) | 0];
+  for (const n of new Set(EMOJIS)) { const im = new Image(); im.decoding = "async"; im.src = src(n); sprites[n] = im; }
+  const pick = (list = EMOJIS) => list[(Math.random() * list.length) | 0];
   const scale = small ? 0.8 : 1;
 
   let parts = [], running = false, rainUntil = 0, last = 0, acc = 0;
   const add = (p) => parts.push(Object.assign({ r: (Math.random() - 0.5) * 1.2, vr: (Math.random() - 0.5) * 0.12, life: 0 }, p));
-  const burst = (x, y, n) => {
+  const burst = (x, y, n, list) => {
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2, v = (5 + Math.random() * 11) * (small ? 0.8 : 1);
-      add({ e: pick(), x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 7, size: (34 + Math.random() * 30) * scale });
+      add({ e: pick(list), x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 7, size: (34 + Math.random() * 30) * scale });
     }
   };
   const drop = () => add({ e: pick(), x: Math.random() * W, y: -50, vx: (Math.random() - 0.5) * 1.5, vy: 3 + Math.random() * 4, size: (28 + Math.random() * 26) * scale });
@@ -59,9 +60,9 @@
     if (parts.length || t < rainUntil) requestAnimationFrame(loop);
     else { running = false; last = 0; ctx.clearRect(0, 0, W, H); }
   };
-  const rain = (ms, bx, by, n) => {
+  const rain = (ms, bx, by, n, list) => {
     rainUntil = performance.now() + ms;
-    if (bx != null) burst(bx, by, n);
+    if (bx != null) burst(bx, by, n, list);
     if (!running) { running = true; requestAnimationFrame(loop); }
   };
 
@@ -148,9 +149,33 @@
     intro.classList.add("gone");
     body.classList.remove("is-intro"); body.classList.add("ready");
     countUp();
+    setTimeout(() => spinEarn(false), 550);
     setTimeout(() => intro.remove(), 1200);
   };
   const skip = () => { if (done) return; timers.forEach(clearTimeout); explode(true); setTimeout(enter, 300); };
+
+  /* gagné ce mois-ci : chaque chiffre défile sur un rouleau puis se cale */
+  const odo = $("odo"), earn = $("earn");
+  const earnText = Number(earn.dataset.value).toLocaleString("fr-FR").replace(/\s/g, " ");
+  const DIGITS = "0123456789".repeat(3).split("").map((d) => `<span>${d}</span>`).join("");
+  odo.innerHTML = [...earnText].map((c) => (c === " " ? '<span class="sep"></span>' : `<span class="dg" data-d="${c}"><span class="strip">${DIGITS}</span></span>`)).join("");
+  const spinEarn = (instant) => {
+    const cols = odo.querySelectorAll(".dg");
+    cols.forEach((col, i) => {
+      const strip = col.firstChild;
+      if (instant) strip.style.transition = "none";
+      else strip.style.transitionDelay = i * 140 + "ms";
+      strip.style.transform = `translateY(-${20 + +col.dataset.d}em)`; // 2 tours complets puis le bon chiffre
+    });
+    if (instant) return;
+    odo.classList.add("spinning");
+    setTimeout(() => {
+      earn.classList.add("landed");
+      // petite gerbe d'argent quand le montant se cale
+      const r = odo.getBoundingClientRect();
+      rain(0, r.left + r.width / 2, r.top + r.height / 2, small ? 10 : 16, ["money-bag", "dollar", "money-wings", "money-mouth", "gem"]);
+    }, 2400 + (cols.length - 1) * 140);
+  };
 
   /* compteurs */
   const countUp = () => document.querySelectorAll("[data-n]").forEach((el, i) => {
@@ -162,6 +187,7 @@
   if (reduce) {
     intro.remove(); body.classList.remove("is-intro"); body.classList.add("ready"); done = true;
     document.querySelectorAll("[data-n]").forEach((el) => (el.textContent = el.dataset.n));
+    spinEarn(true);
   } else {
     requestAnimationFrame(tremble);
     charge();
